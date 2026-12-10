@@ -513,6 +513,11 @@
       "Description": "Per-entry stateless decisions; inline JSON/SLON configuration or JSON/YAML/SLON file. See [Decision enrichment](#decision-enrichment)."
     },
     {
+      "Option": "llmembeddings",
+      "Type": "Boolean",
+      "Description": "Replaces the input with a numeric embedding vector using OAF_EMBED_MODEL. See [Text embeddings](#text-embeddings)."
+    },
+    {
       "Option": "llmprompt",
       "Type": "String",
       "Description": "A large language model prompt to transform the input data to json (uses the same input options 'llmenv' and 'llmoptions')"

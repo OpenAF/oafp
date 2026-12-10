@@ -909,6 +909,50 @@ try {
       ], "Later output stage cannot recover discarded root context")
    }
 
+   exports.testLLMEmbeddings = function() {
+      var processExpr = () => undefined
+      var configured = true, calls = [], response, key = genUUID()
+      var getEnv = name => name == "OAF_EMBED_MODEL" && configured ? "(type: fixture)" : undefined
+      var $llm = () => ({ getEmbeddings: input => { calls.push(input); return response } })
+      var runOafp = eval(io.readFileString("../oafp.source.js") + "\noafp")
+      var run = (input, type, enabled, opath) => {
+         runOafp({in:type || "raw", data:input, llmembeddings:isDef(enabled) ? enabled : true,
+                  out:"key", __key:key, opath:opath, noexit:true, __inception:true})
+         return $get(key)
+      }
+      var eq = (actual, expected, message) => ow.test.assert(actual, expected, message)
+      var rejects = message => {
+         var error
+         try { run("hello") } catch(e) { error = String(e) }
+         eq(isDef(error) && error.indexOf(message) >= 0, true, "Embedding diagnostic: " + message)
+      }
+      var vector = [0, -0.75, 0.125]
+      try {
+         ;[{embeddings:[vector]}, {data:[{embedding:vector}]}, {embedding:{values:vector}},
+            {embedding:vector}, vector].forEach(raw => {
+            response = raw
+            eq(run("hello\nworld"), vector, "Single numeric vector from provider")
+         })
+         eq(calls, Array(5).fill("hello\nworld"), "Send multiline text verbatim once per request")
+         eq(run("hello", "raw", true, "length(@)"), vector.length, "Output path sees the complete vector")
+         eq(run('[{"x":1},2]', "json"), vector, "Whole JSON array produces one vector")
+         eq(calls.pop(), '[{"x":1},2]', "Compact JSON input")
+         eq(run('{"x":1}\n{"x":2}', "ndjson"), vector, "Streamed record retains the complete vector")
+         eq(calls.slice(-2), ['{"x":1}','{"x":2}'], "Embed each parsed record once")
+         ;[[], [1,"2"], [Infinity], {embeddings:[vector,vector]}, {}].forEach(raw => {
+            response = raw
+            rejects("numeric vector")
+         })
+         response = {error:{message:"model unavailable"}}
+         rejects("model unavailable")
+         configured = false
+         var count = calls.length
+         rejects("OAF_EMBED_MODEL")
+         eq(run("hello", "raw", "false"), "hello", "Disabled transform preserves input")
+         eq(calls.length, count, "Skip provider when disabled or missing configuration")
+      } finally { $unset(key) }
+   }
+
    exports.testLLMDecide = function() {
       var eq = (a, b, msg) => ow.test.assert(a, b, msg)
       var env = {}, calls = [], configs = [], secretCalls = [], failure, clientMode = "normal"

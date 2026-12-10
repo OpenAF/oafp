@@ -131,7 +131,7 @@ const _$f = (r, options) => {
     }
 
     // Transforms
-    if (isString(r) && !jq) return _transform(r)
+    if (isString(r) && !jq && !toBoolean(params.llmembeddings)) return _transform(r)
     r = _transform(r)
 
     // Output filters
@@ -201,7 +201,8 @@ const _$o = (r, options, lineByLine) => {
     var previousDedupTransform = _streamDedupTransform
     _streamDedupTransform = lineByLine === true
     try {
-    if (jq) {
+    // Embeddings consume the original record and pass a complete vector to output filters.
+    if (jq || toBoolean(params.llmembeddings)) {
         r = _$f(r, nOptions)
         if (typeof r === "undefined") { _clearTmpMsg(); return }
     } else if (!isString(r)) {

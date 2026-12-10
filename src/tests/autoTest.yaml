@@ -25,6 +25,7 @@ todo:
 - oafp::SkillRecipes
 - oafp::HSPerfInputs
 - oafp::LLMDecide
+- oafp::LLMEmbeddings
 
 - oafp::JSON2JSON
 - oafp::JSON2YAML
@@ -354,6 +355,12 @@ jobs:
   deps: Load test
   args:
     func: "global.test.testLLMDecide()"
+
+- name: oafp::LLMEmbeddings
+  to: oJob Test
+  deps: Load test
+  args:
+    func: "global.test.testLLMEmbeddings()"
 
 - name: oafp::TransformDataIntegrity
   to: oJob Test
