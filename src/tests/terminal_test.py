@@ -44,7 +44,7 @@ def main():
                                          (slow + " __inception=true", True, False)]:
         result, error, restored = run(args.oaf, args.script, expression, terminal)
         assert result.returncode == 0 and result.stdout == b"{}\n", (expression, result.stdout, error)
-        assert (b"Processing data" in error) == animate, (expression, error)
+        assert (b"(processing data)" in error) == animate, (expression, error)
         if animate:
             assert error.endswith(b"\r\x1b[2K"), error
         else:
@@ -52,7 +52,7 @@ def main():
         assert restored, "Terminal settings changed"
     failure = plain + ' xfn="(sleep(700),(function(){throw \'indicator-failure\'})())"'
     result, error, restored = run(args.oaf, args.script, failure)
-    assert b"Processing data" in error and b"indicator-failure" in error + result.stdout, (error, result.stdout)
+    assert b"(processing data)" in error and b"indicator-failure" in error + result.stdout, (error, result.stdout)
     assert error.endswith(b"\r\x1b[2K") and restored, error
     master, slave = pty.openpty()
     before = termios.tcgetattr(slave)
@@ -64,10 +64,10 @@ def main():
         os.set_blocking(master,False)
         seen = bytearray()
         deadline = time.monotonic() + 10
-        while b"Processing data" not in seen and time.monotonic() < deadline:
+        while b"(processing data)" not in seen and time.monotonic() < deadline:
             try: seen.extend(os.read(master,4096))
             except BlockingIOError: time.sleep(0.05)
-        assert b"Processing data" in seen, "Indicator did not start before interruption"
+        assert b"(processing data)" in seen, "Indicator did not start before interruption"
         os.killpg(process.pid,signal.SIGINT)
         process.communicate(timeout=5)
         assert termios.tcgetattr(slave) == before, "Interruption changed terminal settings"

@@ -18,6 +18,7 @@ todo:
 - oafp::FormatHelp
 - oafp::JqFilters
 - oafp::FilterReference
+- oafp::Startup
 - oafp::TerminalInitialization
 - oafp::DevScope
 - oafp::StreamingPerformance
@@ -391,6 +392,12 @@ jobs:
   deps: Load test
   args:
     func: "global.test.testFormatHelp()"
+
+- name: oafp::Startup
+  to: oJob Test
+  deps: Load test
+  args:
+    func: "global.test.testStartup()"
 
 - name: oafp::TerminalInitialization
   to: oJob Test

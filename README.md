@@ -30,6 +30,41 @@ On the source folder (/src) using build.yaml oJob:
 | test | Builds and tests |
 | dev | Builds a 'src/oafp.source.js' that will dynamically load 'src/include/*' for dev proposes |
 
+### Measuring startup
+
+From `src/`, save the original build before making changes, then rebuild and compare. Each run starts a new OpenAF process. The benchmark alternates the builds and reports median and p95 times to first output and completion and whether output hashes match.
+
+```bash
+baseline=$(mktemp -d)
+ojob build.yaml op=build
+cp oafp.js "$baseline/oafp.js"
+ojob ojobs/buildStaticOAFP.yaml path=. output="$baseline/standalone.js"
+
+# After making changes
+ojob build.yaml op=build
+python3 tests/benchmark.py --no-libs --latency-only --repeat 10 --baseline "$baseline/oafp.js"
+ojob ojobs/buildStaticOAFP.yaml path=. output="$baseline/current.js"
+python3 tests/benchmark.py --no-libs --latency-only --repeat 10 --archive \
+  --baseline "$baseline/standalone.js" --script "$baseline/current.js"
+```
+
+`--no-libs` removes `OAFP_LIBS` and all of `OAF_FLAGS` from child processes, including `OAFP.libs`. The archive test uses the bundled CLI's `load("...::js/oafp.js")` mechanism from a temporary directory, away from the checkout's help files.
+
+To measure the actual bundled processor, pass the rebuilt OpenAF JAR and a saved baseline JAR. The temporary archive test above always uses source. Only the running JAR's own `js/oafp.js` can use its bundled classes.
+
+```bash
+python3 tests/benchmark.py --no-libs --latency-only --repeat 10 \
+  --jar ../../openaf/openaf.jar --baseline /path/to/previous/openaf.jar
+```
+
+The build minifies JavaScript. OpenAF can also cache compiled classes for a local script using `loadCompiled()`. To verify reuse on a runtime with a JAR-based cache, run the following from `src/`.
+
+```bash
+python3 tests/benchmark.py --no-libs --latency-only --precompile --case tiny-json --repeat 10
+```
+
+This uses a temporary copy and reports the initial compilation separately. Direct `oaf -f` and archive loads bypass that disk cache. In a long-running OpenAF script, call `loadOAFP()` once and reuse `oafp(params)` for subsequent requests.
+
 ## Examples
 
 ```bash

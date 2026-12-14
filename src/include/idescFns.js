@@ -27,6 +27,7 @@ const _withIDescSample = fn => {
     if (sample.rows.length) open(true)
     else if (sample.used) _progressGuard(() => { _eraseProgress(); printErr("No more records") })
 }
+// BEGIN deferred explorer
 const _idesc = (value, file, ui, batch) => {
     var cfg = {page:20, depth:3, string:200, bytes:16777216, nodes:100000}
     Object.keys(cfg).forEach(k => {
@@ -1062,6 +1063,7 @@ const _idesc = (value, file, ui, batch) => {
     return api
 }
 
+// END deferred explorer
 const _idescUI = () => {
     if (typeof askConsole != "function") throw "idesc requires OpenAF askConsole/askChoose UI support; rebuild/update OpenAF"
     var ui = askConsole(), terminal = ui.console.getConsoleReader().getTerminal().unwrap(), last = 0

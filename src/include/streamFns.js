@@ -246,7 +246,8 @@ const _jsonLineFramer = () => {
 }
 
 // All codecs leave caller-owned streams open. The fallback keeps older runtimes usable.
-const _codecs = typeof __streamCodec != "undefined" ? __streamCodec : (() => {
+// BEGIN deferred legacyCodecs
+const _legacyCodecs = () => {
   var IO = Packages.org.apache.commons.io, Codec = Packages.org.apache.commons.codec.binary
   var charset = value => java.nio.charset.Charset.forName(String(value || java.nio.charset.Charset.defaultCharset().name()))
   var use = (resources, fn) => {
@@ -332,7 +333,9 @@ const _codecs = typeof __streamCodec != "undefined" ? __streamCodec : (() => {
       return use([zipped], () => copy(zipped, o))
     })
   }
-})()
+}
+// END deferred legacyCodecs
+const _codecs = typeof __streamCodec != "undefined" ? __streamCodec : _legacyCodecs()
 
 const _codecDestination = (fn, stage) => {
     // Finish reading before replacing/appending a file: input and output may be aliases,
@@ -522,7 +525,9 @@ const _codecInput = (res, options, gzip) => {
 }
 
 // Each GC pattern owns its capture mapping; parser state belongs to one input.
+// BEGIN deferred javaGC
 const _javaGCParser = () => {
+    ow.loadFormat()
     var bytes = value => ow.format.fromBytesAbbreviation(value + "B")
     var fields = (result, match, start, names) => {
         names.forEach((name, i) => { result[name] = bytes(match[start + i]) })
@@ -606,3 +611,4 @@ const _javaGCFramer = () => {
     frame.end = emit => flush(emit)
     return frame
 }
+// END deferred javaGC

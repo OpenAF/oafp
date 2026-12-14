@@ -380,7 +380,7 @@ const _print = m => _progressGuard(() => {
                     oafp(_m)
                 }
             } else {
-                if (toBoolean(params.pause) && isDef(ow.format.string.pauseString) && isString(m)) {
+                if (toBoolean(params.pause) && isDef(ow.loadFormat().string.pauseString) && isString(m)) {
                     ow.format.string.pauseString(m)
                 } else {
                     print(m)
@@ -597,17 +597,23 @@ const _clearTmpMsg = () => _progressGuard(() => {
     _eraseProgress()
 })
 const _withProgress = fn => {
-    if (!_progressEnabled() || !isFunction(ow.format.progressReport)) return fn()
+    if (!_progressEnabled()) return fn()
     _progressLock = new java.util.concurrent.locks.ReentrantLock()
     var unicode = /utf-?8/i.test(String(_cs || java.lang.System.getProperty("file.encoding")))
     var frames = unicode ? ["•", "◦", "·", "◦"] : ["-", "\\", "|", "/"]
-    try {
-        return ow.format.progressReport(fn, () => _progressGuard(() => {
+    // Wake the indicator immediately at EOF instead of waiting for the next refresh.
+    var stopped = new java.util.concurrent.CountDownLatch(1)
+    var indicator = $do(() => {
+        while (!stopped["await"](150, java.util.concurrent.TimeUnit.MILLISECONDS)) _progressGuard(() => {
             if (!_progressActive || now() - _progressStart < 250) return
             printErrnl("\r\u001b[2K" + frames[_progressFrame++ % frames.length] + " " + _progressText)
             _progressVisible = true
-        }), 150)
-    } finally { _clearTmpMsg() }
+        })
+    })
+    try { return fn() } finally {
+        stopped.countDown()
+        try { $doWait(indicator) } finally { _clearTmpMsg() }
+    }
 }
 
 // Shared DSV rendering for ordinary output and the file-list writer.

@@ -180,9 +180,7 @@ jobs:
 - name : Compile source
   exec : |
     log("Compiling source...")
-    $sh([getOpenAFPath() + "opack", "exec", "GoogleCompiler", "--language_out", "ECMASCRIPT_2019", "--env", "CUSTOM", "--strict_mode_input", "false", "--rewrite_polyfills", "false", "--js", args.path + "/oafp.source.js", "--js_output_file", args.path + "/oafp.js"])
-    .prefix("compiler")
-    .get()
+    require(args.path + "/buildLazy.js").build(args.path)
 
 # --------------------
 - name : Generate data

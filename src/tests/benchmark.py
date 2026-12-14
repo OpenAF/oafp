@@ -3,11 +3,16 @@
 
 Run after building, e.g. python3 src/tests/benchmark.py --baseline /tmp/baseline.js.
 RSS is sampled with ps; use --latency-only for startup measurements without sampling.
+Use --archive with two standalone builds to reproduce load("...::js/oafp.js").
+Use --jar with a rebuilt openaf.jar to exercise the bundled processor directly.
+Use --precompile to compare a cold loadCompiled() with subsequent fresh processes.
+Use --no-libs to exclude OAFP_LIBS and OAF_FLAGS (including OAFP.libs).
 Fixtures and diagnostics live in an automatically removed temporary directory.
 """
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -18,13 +23,15 @@ import tempfile
 import threading
 import sys
 import time
+import zipfile
 
 
-def measure(command, stdin, rows, sample_rss, slow):
+def measure(command, stdin, rows, sample_rss, slow, env, cwd=None):
     with tempfile.TemporaryFile() as errors:
         start = time.monotonic()
         with open(stdin, "rb") if stdin else open(os.devnull, "rb") as input_file:
-            proc = subprocess.Popen(command, stdin=input_file, stdout=subprocess.PIPE, stderr=errors, start_new_session=True)
+            proc = subprocess.Popen(command, stdin=input_file, stdout=subprocess.PIPE, stderr=errors,
+                                    env=env, cwd=cwd, start_new_session=True)
             state = {"first": None, "sha256": hashlib.sha256(), "bytes": 0}
 
             def consume():
@@ -77,28 +84,77 @@ def measure(command, stdin, rows, sample_rss, slow):
             "sha256": state["sha256"].hexdigest()}
 
 
+def precompiled_command(oaf, script, directory, env):
+    # Never populate or invalidate a developer's real .openaf_precompiled directory.
+    directory.mkdir()
+    local = directory / "oafp.js"
+    shutil.copyfile(script, local)
+    command = [oaf, "-c", 'if (!loadCompiled(' + json.dumps(str(local)) + ')) throw Error("loadCompiled failed")']
+    probe = command + ["-e", "data={} in=json out=json"]
+    cold = measure(probe, None, 0, False, 0, env)
+    cache = directory / ".openaf_precompiled" / "oafp_js.jar"
+    if not cache.is_file():
+        raise RuntimeError("Expected a JAR-based OpenAF precompile cache")
+    stamp = cache.stat().st_mtime_ns
+    warm = measure(probe, None, 0, False, 0, env)
+    if cache.stat().st_mtime_ns != stamp or cold["sha256"] != warm["sha256"] or not cold["output_bytes"]:
+        raise RuntimeError("Repeated loadCompiled rebuilt the JAR or changed the output")
+    print(json.dumps({"entrypoint": directory.name, "cold_compile": cold, "cached_load": warm,
+                      "cache_bytes": cache.stat().st_size}), flush=True)
+    return command
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--oaf", default=shutil.which("oaf"))
     parser.add_argument("--script", type=Path, default=Path(__file__).resolve().parents[1] / "oafp.js")
-    parser.add_argument("--baseline", type=Path)
+    parser.add_argument("--baseline", type=Path, help="Previous script, or previous openaf.jar with --jar")
     parser.add_argument("--rows", type=int, nargs="+", default=[10000, 100000])
     parser.add_argument("--fields", type=int, default=0, help="Additional nested keys per record for CPU-heavy sorting tests")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--case", help="Only run cases whose names contain this text")
     parser.add_argument("--latency-only", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--jar", type=Path, help="Run the processor bundled in this OpenAF JAR using java")
+    mode.add_argument("--archive", action="store_true", help="Load each standalone script from a temporary archive")
+    mode.add_argument("--precompile", action="store_true", help="Verify and benchmark OpenAF's local JAR cache")
+    parser.add_argument("--no-libs", action="store_true", help="Remove OAFP_LIBS and OAF_FLAGS in benchmark processes")
     parser.add_argument("--slow-consumer-ms", type=float, default=0)
     args = parser.parse_args()
-    if not args.oaf or args.repeat < 1 or args.fields < 0 or any(n < 1 for n in args.rows):
-        parser.error("An oaf executable, positive row counts and repeat count are required")
-    scripts = [("current", args.script)]
+    if not args.jar and not args.oaf:
+        parser.error("Provide --oaf or --jar")
+    if args.repeat < 1 or args.fields < 0 or any(n < 1 for n in args.rows):
+        parser.error("Row counts and repeat count must be positive and fields nonnegative")
+    scripts = [("current", args.jar or args.script)]
     if args.baseline:
         scripts.insert(0, ("baseline", args.baseline))
+    env = os.environ.copy()
+    if args.no_libs:
+        env.pop("OAFP_LIBS", None)
+        env.pop("OAF_FLAGS", None)
     report = []
     with tempfile.TemporaryDirectory(prefix="oafp-benchmark-") as directory:
         root = Path(directory)
+        commands = {}
+        for label, script in scripts:
+            if args.jar:
+                commands[label] = ["java", "--enable-native-access=ALL-UNNAMED", "-jar", str(script.resolve()),
+                                   "-c", 'load(getOpenAFJar()+"::js/oafp.js")']
+            elif args.precompile:
+                commands[label] = precompiled_command(args.oaf, script, root / label, env)
+            elif args.archive:
+                archive = root / (label + ".zip")
+                with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+                    bundle.write(script, "js/oafp.js")
+                commands[label] = [args.oaf, "-c", "load(" + json.dumps(str(archive) + "::js/oafp.js") + ")"]
+            else:
+                commands[label] = [args.oaf, "-f", str(script.resolve())]
+        tiny = root / "tiny.json"
+        tiny.write_text('{"a":1}\n')
         cases = [("tiny-json", "data={} in=json out=json", None, 0),
                  ("tiny-raw", "data=hello in=raw out=raw", None, 0),
+                 ("tiny-stdin", "out=json", tiny, 0),
+                 ("tiny-default", "", tiny, 0),
                  ("help", "help=usage out=raw", None, 0)]
         if not args.latency_only:
             for count in args.rows:
@@ -127,12 +183,27 @@ def main():
         for case, expression, stdin, count in cases:
             if args.case and args.case not in case:
                 continue
-            for label, script in scripts:
-                if label == "baseline" and case.startswith("json-stream-"):
-                    continue  # New mode has intentionally different output semantics.
-                runs = [measure([args.oaf, "-f", str(script.resolve()), "-e", expression], stdin, count,
-                                bool(count), args.slow_consumer_ms / 1000) for _ in range(args.repeat)]
-                result = {"case": case, "entrypoint": label, "median_seconds": statistics.median(r["seconds"] for r in runs), "runs": runs}
+            labels = [key for key in commands if key != "baseline" or not case.startswith("json-stream-")]
+            samples = {key: [] for key in labels}
+            for iteration in range(args.repeat):
+                for label in (labels if iteration % 2 == 0 else reversed(labels)):
+                    run = measure(commands[label] + ["-e", expression], stdin, count, bool(count),
+                                  args.slow_consumer_ms / 1000, env, root if args.archive or args.jar else None)
+                    if run["first_output_seconds"] is None:
+                        raise RuntimeError(f"No output from {label} on {case}")
+                    samples[label].append(run)
+            for label, runs in samples.items():
+                result = {"case": case, "entrypoint": label, "runs": runs}
+                for metric in ("seconds", "first_output_seconds"):
+                    values = sorted(r[metric] for r in runs)
+                    median = statistics.median(values)
+                    result["median_" + metric] = median
+                    result["p95_" + metric] = values[math.ceil(0.95 * len(values)) - 1]
+                    if label == "current" and "baseline" in samples:
+                        before = statistics.median(r[metric] for r in samples["baseline"])
+                        result[metric + "_reduction_pct"] = round(100 * (1 - median / before), 2)
+                if label == "current" and "baseline" in samples:
+                    result["output_matches"] = len({r["sha256"] for group in samples.values() for r in group}) == 1
                 report.append(result)
                 print(json.dumps(result), flush=True)
     return report

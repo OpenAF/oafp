@@ -384,7 +384,7 @@ var _outputFns = new Map([
                     }
                 })
             })
-            let _out = ow.format.string.grid(_f, __, __, " ", true)
+            let _out = ow.loadFormat().string.grid(_f, __, __, " ", true)
             _print(_out)
         } else {
             _exit(-1, "Invalid grid parameter: '" + stringify(params.grid, __, "") + "'")
@@ -400,7 +400,7 @@ var _outputFns = new Map([
         var crt = k => params.envsprefix + k.replace(/[^a-zA-Z0-9_]/g, '_')
         var vcrt = v => String(v).indexOf(" ") >= 0 ? "\"" + v + "\"" : v
 
-        if (isUnDef(params.envscmd)) params.envscmd = (ow.format.isWindows() ? "set" : "export")
+        if (isUnDef(params.envscmd)) params.envscmd = (ow.loadFormat().isWindows() ? "set" : "export")
         params.envscmd = String(params.envscmd)
         if (toBoolean(params.envsnocmd)) params.envscmd = ""
 
@@ -708,7 +708,7 @@ var _outputFns = new Map([
             var sheet = xls.getSheet(_$(params.xlssheet, "xlssheet").isString().default("data"))
             params.xlsformat = _$(params.xlsformat, "xlsformat").or().isString().isMap().default("(bold: true, borderBottom: \"medium\", borderBottomColor: \"red\")")
             params.xlsformat = _fromJSSLON(params.xlsformat)
-            ow.format.xls.setTable(xls, sheet, "A", 1, ar, __, params.xlsformat)
+            ow.loadFormat().xls.setTable(xls, sheet, "A", 1, ar, __, params.xlsformat)
             xls.writeFile(params.xlsfile)
             xls.close()
     
@@ -726,6 +726,7 @@ var _outputFns = new Map([
         }
     }],
     ["oaf", (r, options) => {
+        ow.loadFormat()
         if (isUnDef(params.outoaf)) _exit(-1, "For out=oaf you need to provide a outoaf=...")
         if (isString(params.outoaf)) {
             let _t

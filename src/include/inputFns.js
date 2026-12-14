@@ -95,7 +95,7 @@ var _inputFns = new Map([
                     if (h.trim().length == 0) return
                     if (!_headTitles) _linesvisual_header.push(h)
                     if ((!params.linesvisualheadsep && !_headTitles) || (_headTitles && params.linesvisualheadsep && !_headSep)) {
-                        let _mr = r.substring(lastPos).match(new RegExp(ow.format.escapeRE(h) + "(" + params.linesvisualsepre + "|$)"))
+                        let _mr = r.substring(lastPos).match(new RegExp(ow.loadFormat().escapeRE(h) + "(" + params.linesvisualsepre + "|$)"))
                         if (!isNull(_mr) && isDef(_mr.index)) {
                             _linesvisual_header_pos.push(lastPos + _mr.index)
                             lastPos += _mr[0].length
@@ -430,7 +430,7 @@ var _inputFns = new Map([
     ["sql", (r, options) => {
         if (isString(r)) {
             if (toBoolean(params.sqlparse)) {
-                if (isUnDef(ow.format.sqlFormat)) _exit(-1, "SQL parse not available.")
+                if (isUnDef(ow.loadFormat().sqlFormat)) _exit(-1, "SQL parse not available.")
                 _$o(ow.format.sqlFormat(r, isDef(params.sqloptions) ? _fromJSSLON(params.sqloptions) : __), options)
             } else {
                 _$o(af.fromSQL(r).ast, options)
@@ -683,7 +683,7 @@ var _inputFns = new Map([
         ma.setInteractionFn((e, m) => { 
             ma.defaultInteractionFn(e, m, (_e, _m, _i) => {
                 if (!params.minianolog) printErr(_e + "  " + ansiColor("FAINT,ITALIC", _m))
-                if (isDef(params.minialogfile)) io.writeFileString(params.minialogfile, `${ow.format.fromDate(new Date(), "yyyy-MM-dd HH:mm:ss.SSS")} | INFO | ${_i} | ${_e} | ${_m}\n`, __, true)
+                if (isDef(params.minialogfile)) io.writeFileString(params.minialogfile, `${ow.loadFormat().fromDate(new Date(), "yyyy-MM-dd HH:mm:ss.SSS")} | INFO | ${_i} | ${_e} | ${_m}\n`, __, true)
             })
         })
         ma.init(_r)
@@ -977,7 +977,7 @@ var _inputFns = new Map([
         } else {
             _r = af.fromString2Bytes(_res)
         }
-        var __r = ow.format.string.toHexArray(_r, params.inrawhexline)
+        var __r = ow.loadFormat().string.toHexArray(_r, params.inrawhexline)
         __r.forEach(r => {
             r.characters = r.characters.replace(/[\x00-\x1F\x80-\xFF]/g, '.')
         })
@@ -986,6 +986,7 @@ var _inputFns = new Map([
     ["base64", (r, options) => _codecInput(r, options, toBoolean(params.base64gzip))],
     ["gb64json", (r, options) => _codecInput(r, options, true)],
     ["oaf", (_res, options) => {
+        ow.loadFormat()
         if (!isString(_res)) _exit(-1, "oaf is only supported with a string.")
         _showTmpMsg()
         var _r

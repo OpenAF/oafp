@@ -396,6 +396,73 @@ try {
       ow.test.assert(run({envsnocmd:true, envsprefix:"APP_"}), assignments.replace(/_OAFP_/g, "APP_"), "envsnocmd preserves custom prefixes")
    }
 
+   exports.testStartup = function() {
+      var eq = (a,b,msg) => ow.test.assert(a,b,msg)
+      var processExpr = () => undefined, __flags = {OAFP:{libs:[]}}
+      var output = [], print = value => output.push(String(value))
+      // Simulate a runtime providing the native stream codec even on older OpenAF.
+      var __streamCodec = {}, builds = 0, formats = 0, initialized = false
+      var run = (function(Function, ow, require) {
+         return eval(io.readFileString("../oafp.js") + "\noafp")
+      })(function(body) {
+         builds++
+         return new global.Function(body)
+      }, {loadFormat: () => { formats++; return ow.loadFormat() }}, function(name) {
+         if (name != "oafp_fixture.js") throw new Error(name)
+         initialized = formats > 0
+         return {oafplib:(params, emit) => ({input:[{type:"fixture",fn:(data,options) => {
+            jsonParse(data).forEach(record => emit(record, options))
+         }}]})}
+      })
+      var invoke = params => {
+         output = []
+         run(merge({out:"json", noexit:true, __inception:true}, params))
+         return output
+      }
+      eq(invoke({in:"json",data:"{}"}),["{}"],"JSON output")
+      eq(invoke({in:"raw",out:"raw",data:"hello"}),["hello"],"Raw output")
+      eq(invoke({in:"json",data:"[1,2]",pipe:{in:"json",out:"json"}}),["[1,2]"],"Nested output")
+      eq(formats,0,"Plain output skips formatter initialization")
+      eq(builds,0,"Plain output skips deferred compilation")
+      eq(invoke({in:"fixture",libs:"fixture",data:"[1]"}),["1"],"Library input registration")
+      eq(initialized,true,"Library sees formatter before registration")
+      var delta = {identity:"id",timestamp:"ts",counters:["n"]}
+      var row = n => stringify({id:"a",ts:n * 1000,n:n},__, "")
+      var samples = invoke({in:"fixture",libs:"fixture",data:"["+row(1)+","+row(2)+"]",counterdelta:delta})
+      eq(jsonParse(samples[1]).delta.n,"1","Counters share history within a pass")
+      eq(jsonParse(invoke({in:"json",data:row(3),counterdelta:delta})[0]).baseline,true,"New invocation has fresh counters")
+      eq(builds,1,"Diagnostics factory compiles once")
+      var recipe = io.createTempFile("startup-recipe-", ".json")
+      try {
+         io.writeFileJSON(recipe,{version:1,source:"loaded",bookmarks:{},operations:[{op:"select",path:["n"]}]})
+         ;[1,2].forEach(n => eq(invoke({in:"json",data:row(n),idescrecipe:recipe}),[String(n)],"Fresh explorer state"))
+         eq(builds,2,"Explorer factory compiles once")
+      } finally { io.rm(recipe) }
+
+      __streamCodec = undefined
+      ;[1,2].forEach(() => eq(invoke({in:"base64",data:"aGVsbG8=",out:"raw"}),["hello"],"Legacy codec fallback"))
+      eq(builds,3,"Legacy codecs compile once when the runtime codec is absent")
+      var gc = "1.234: [GC (Allocation Failure) 4096K->3328K(8192K), 0.005 secs]"
+      ;[1,2].forEach(() => {
+         var records = invoke({in:"javagc",data:gc,javagcjoin:true})
+         eq(jsonParse(records[0])[0].durationSecs,0.005,"GC parser has fresh input state")
+      })
+      eq(builds,4,"GC helpers compile once")
+
+      // Build the real standalone help object without installing a package.
+      var args = {path:"..", file:"../docs"}
+      var job = io.readFileYAML("../ojobs/buildStaticOAFP.yaml").jobs.filter(j => j.name == "Add USAGE.md")[0]
+      eval(job.exec)
+      var docs = eval(args.replace["// ---"] + "\n_oafphelp")
+      var pending = () => Object.keys(docs).filter(key => isFunction(Object.getOwnPropertyDescriptor(docs,key).get))
+      eq(pending().length,Object.keys(docs).length,"All embedded pages start compressed")
+      eq(docs["docs/USAGE.md"],io.readFileString("../docs/USAGE.md"),"Embedded UTF-8 help")
+      eq(pending().length,Object.keys(docs).length - 1,"Reading one page only decompresses that page")
+      eq(isDef(Object.getOwnPropertyDescriptor(docs,"docs/USAGE.md").value),true,"The decoded page is cached")
+      docs["docs/FILTERS.md"] = "custom"
+      eq(docs["docs/FILTERS.md"],"custom","Unread help pages remain writable")
+   }
+
    exports.testTerminalInitialization = function() {
       var source = io.readFileString("../oafp.source.js.hbs")
       var code = source.substring(source.indexOf("// Default format"), source.indexOf("// Check for OpenAF's sec buckets"))

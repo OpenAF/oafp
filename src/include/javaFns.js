@@ -1,5 +1,6 @@
 // Java evidence helpers share invocation-local state with loop and pipe handlers.
 var _javaPrevious = Object.create(null)
+// BEGIN deferred diagnostics
 var _javaOptions = () => {
     var o = isMap(params.javaoptions) ? params.javaoptions : (isString(params.javaoptions) ? _fromJSSLON(params.javaoptions) : {})
     return Object.assign({isolated:true}, o)
@@ -194,3 +195,4 @@ var _javaHPROF = () => {
     case "path": return _javaAPI("hprofPath")(params.hprofindex, params.hprofid, o)
     }
 }
+// END deferred diagnostics

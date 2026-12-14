@@ -266,6 +266,7 @@ var _transformFns = {
     },
     "correcttypes"  : _r => {
         if (toBoolean(params.correcttypes) && isObject(_r)) {
+            if (isUnDef(ow.format)) ow.loadFormat()
             traverse(_r, (aK, aV, aP, aO) => {
                 switch(descType(aV)) {
                 case "number": if (isString(aV)) aO[aK] = Number(aV); break
@@ -636,6 +637,7 @@ var _transformFns = {
         return _r
     },
     "xjs": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         if (isString(params.xjs)) {
             if (io.fileExists(params.xjs)) {
                 var _t = io.readFileString(params.xjs)
@@ -658,12 +660,14 @@ var _transformFns = {
         return _r
     },
     "xfn": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         if (isString(params.xfn)) {
             var _f = new Function("args", "return " + params.xfn)
             return _f(_r)
         }
     },
     "xrjs": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         if (isString(params.xrjs) && isArray(_r)) {
             if (io.fileExists(params.xrjs)) {
                 let _t = io.readFileString(params.xrjs)
@@ -687,6 +691,7 @@ var _transformFns = {
         return _r
     },
     "xrfn": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         if (isString(params.xrfn) && isArray(_r)) {
             let _f = new Function("args", "return " + params.xrfn)
             return pForEach(_r, _f)
@@ -719,6 +724,7 @@ var _transformFns = {
         return _r
     },
     "field2date": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         let _lst = params.field2date.split(",").map(r => r.trim())
         traverse(_r, (aK, aV, aP, aO) => {
             if (_lst.indexOf(aP.length > 0 && !aP.startsWith("[") ? aP.substring(1) + "." + aK : aK) >= 0 && isNumber(aV) && aV > 0) {
@@ -728,6 +734,7 @@ var _transformFns = {
         return _r
     },
     "field2si": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         let _lst = params.field2si.split(",").map(r => r.trim())
         traverse(_r, (aK, aV, aP, aO) => {
             if (_lst.indexOf(aP.length > 0 && !aP.startsWith("[") ? aP.substring(1) + "." + aK : aK) >= 0 && isNumber(aV)) {
@@ -737,6 +744,7 @@ var _transformFns = {
         return _r
     },
     "field2byte": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         let _lst = params.field2byte.split(",").map(r => r.trim())
         traverse(_r, (aK, aV, aP, aO) => {
             if (_lst.indexOf(aP.length > 0 && !aP.startsWith("[") ? aP.substring(1) + "." + aK : aK) >= 0 && isNumber(aV)) {
@@ -780,6 +788,7 @@ var _transformFns = {
         return _r
     },
     "oaf": _r => {
+        if (isUnDef(ow.format)) ow.loadFormat()
         if (isString(params.oaf)) {
             let _t
             if (io.fileExists(params.oaf)) {
