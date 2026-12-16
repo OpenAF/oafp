@@ -188,10 +188,10 @@ const _formatHelp = (markdown, selector) => {
         })
         return header && separator && row ? [header, separator, row].join("\n") : "No documented function found for `help=filter=" + name.replace(/`/g, "") + "`. See `help=filters`."
     }
-    var request = selector.match(/^(in|out):(.*)$/i)
+    var request = selector.match(/^(in|out|transform):(.*)$/i)
     if (!request) return markdown
     var normalize = value => value.toLowerCase().replace(/[^a-z0-9]/g, "")
-    var direction = request[1].toLowerCase() == "in" ? "input" : "output"
+    var direction = ({in:"input", out:"output", transform:"transform"})[request[1].toLowerCase()]
     var lines = markdown.split(/\r?\n/), headings = [], fence
     lines.forEach((line, index) => {
         var marker = line.match(/^ {0,3}(`{3,}|~{3,})/)
@@ -205,7 +205,7 @@ const _formatHelp = (markdown, selector) => {
     })
     var sections = []
     headings.forEach((heading, index) => {
-        var option = heading.title.match(/^(.*?)\s+(input(?:\/output|\/transform)?|output)\s+options$/i)
+        var option = heading.title.match(/^(.*?)\s+(input(?:\/output|\/transform)?|output|transform)\s+options$/i)
         if (!option || option[2].toLowerCase().split("/").indexOf(direction) < 0 || normalize(option[1]) != normalize(request[2])) return
         var end = lines.length
         for (var next = index + 1; next < headings.length; next++) {
@@ -227,7 +227,7 @@ const showHelp = () => {
 
     params.help = params.help.trim()
     var _filterSelector = /^filter=/i.test(params.help)
-    var _formatSelector = /^(in|out):/i.test(params.help)
+    var _formatSelector = /^(in|out|transform):/i.test(params.help)
     var _f
     switch(params.help.toLowerCase()) {
     case "filters" : _ff = "docs/FILTERS.md"; break

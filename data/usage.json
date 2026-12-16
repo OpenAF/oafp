@@ -1617,6 +1617,28 @@
   ],
   [
     {
+      "Option": "llmenv",
+      "Type": "String",
+      "Description": "The environment variable containing the value of 'llmoptions' (defaults to OAFP_MODEL)"
+    },
+    {
+      "Option": "llmoptions",
+      "Type": "String/Map",
+      "Description": "A JSON/SLON string or map with OpenAF's LLM 'type' (e.g. openai/ollama), 'model' name, 'timeout' in ms for answers, 'url' for the ollama type or 'key' for openai type; maps are supported by in=llm, in=llmdecide and the llmdecide transform, while llmprompt requires a string"
+    },
+    {
+      "Option": "llmconversation",
+      "Type": "String",
+      "Description": "File to keep the LLM conversation"
+    },
+    {
+      "Option": "llmimage",
+      "Type": "String",
+      "Description": "With in=llm, image file path or HTTP(S) URL to use with a visual model."
+    }
+  ],
+  [
+    {
       "Configuration field": "questions",
       "Type": "Map",
       "Description": "Required named OpenAF decision questions, as for in=llmdecide."
@@ -1640,28 +1662,6 @@
       "Configuration field": "overwrite",
       "Type": "Boolean",
       "Description": "Allow assign to replace existing own fields; defaults to false."
-    }
-  ],
-  [
-    {
-      "Option": "llmenv",
-      "Type": "String",
-      "Description": "The environment variable containing the value of 'llmoptions' (defaults to OAFP_MODEL)"
-    },
-    {
-      "Option": "llmoptions",
-      "Type": "String/Map",
-      "Description": "A JSON/SLON string or map with OpenAF's LLM 'type' (e.g. openai/ollama), 'model' name, 'timeout' in ms for answers, 'url' for the ollama type or 'key' for openai type; maps are supported by in=llm, in=llmdecide and the llmdecide transform, while llmprompt requires a string"
-    },
-    {
-      "Option": "llmconversation",
-      "Type": "String",
-      "Description": "File to keep the LLM conversation"
-    },
-    {
-      "Option": "llmimage",
-      "Type": "String",
-      "Description": "With in=llm, image file path or HTTP(S) URL to use with a visual model."
     }
   ],
   [
@@ -2500,6 +2500,10 @@
     {
       "Help": "`help=out:<format>`",
       "Description": "Output format options, for example `oafp help=out:sql`"
+    },
+    {
+      "Help": "`help=transform:<name>`",
+      "Description": "Transform options, for example `oafp help=transform:llmdecide`"
     },
     {
       "Help": "help=readme",

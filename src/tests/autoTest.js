@@ -549,6 +549,18 @@ try {
          eq(selected.indexOf("|" ) >= 0,true,"Preserve options table")
          eq(selected.indexOf("## ⬆️  Output options"),-1,"Exclude unrelated sections")
       })
+      var input = help.select(docs,"in:llmdecide")
+      eq(input.indexOf("oafp help=transform:llmdecide") >= 0,true,"Link to decision transform help")
+      var transform = help.select(docs,"TRANSFORM:LLM-Decide")
+      ;["questions","options","statePath","assign","overwrite"].forEach(field => {
+         eq(transform.indexOf("| " + field + " |") >= 0,true,"Document decision field " + field)
+      })
+      ;["statePath","assign","overwrite"].forEach(field => {
+         eq(input.indexOf("| " + field + " |"),-1,"Keep transform fields out of input table")
+      })
+      eq(transform.indexOf("llmdecide=classify.yaml") >= 0,true,"Include transform example")
+      eq(transform.indexOf("llmconversation"),-1,"Exclude conversational options")
+      eq(help.select(docs,"transform:unknown").indexOf("help=usage") >= 0,true,"Unknown transform")
       eq(help.select(docs,"out:javathread").indexOf("help=usage") >= 0,true,"Missing direction")
       eq(help.select(docs,"in:unknown").indexOf("help=in:unknown") >= 0,true,"Identify missing selector")
       var fixture = "```inline example```\n### CSV input/output options\nTable\n```sh\n### SQL output options\n```\n#### Nested\nExample\n~~~\n### Fake\n~~~\n### Next\nUnrelated"
@@ -577,6 +589,8 @@ try {
          global._oafphelp = {"docs/USAGE.md":docs}
          params = {help:"in:csv",out:"raw"}; help.show()
          eq(printed,help.select(docs,params.help),"Embedded and installed parity")
+         params = {help:"transform:llmdecide",out:"raw"}; help.show()
+         eq(printed,transform,"Embedded transform help")
          global._oafphelp["docs/FILTERS.md"] = filters
          params = {help:"filter=keys",out:"raw"}; help.show()
          eq(printed,help.select(filters,params.help),"Embedded function help")
