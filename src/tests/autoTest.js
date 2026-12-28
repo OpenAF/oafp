@@ -465,21 +465,33 @@ try {
 
    exports.testTerminalInitialization = function() {
       var source = io.readFileString("../oafp.source.js.hbs")
-      var code = source.substring(source.indexOf("// Default format"), source.indexOf("// Check for OpenAF's sec buckets"))
+      var resolveColor = source.substring(source.indexOf("// Resolve color after"), source.indexOf("// Exit function"))
+      var initTerminal = source.substring(source.indexOf("// Default format"), source.indexOf("// Check for OpenAF's sec buckets"))
+      var cases = [
+         {options:{}},
+         {options:{color:false}, color:false},
+         {options:{color:true}, color:true},
+         {options:{pause:true}},
+         {options:{}, env:"true", color:"true"},
+         {options:{}, env:"false", color:"false"},
+         {options:{color:"false"}, env:"true", color:"false"},
+         {options:{color:"true"}, env:"false", color:"true"}
+      ]
       ;[false, true].forEach(interactive => {
-         ;[{}, {color:false}, {color:true}, {pause:true}].forEach(options => {
-            var params = clone(options), calls = 0, resets = 0, __con
+         cases.forEach(test => {
+            var params = clone(test.options), bkprms = clone(params), calls = 0, resets = 0, __con
             var java = {lang:{System:{console:() => interactive ? {} : null, getProperty:() => "Mac OS X"}}}
-            var getEnv = () => undefined
+            var getEnv = name => name == "OAFP_COLOR" ? test.env : undefined
             var __initializeCon = () => {
                calls++
                __con = {getTerminal:() => ({settings:{set:() => { resets++ }}})}
             }
-            eval(code)
-            var expected = interactive || options.color === true || options.pause === true ? 1 : 0
-            ow.test.assert(calls,expected,"Console initialization: " + stringify({interactive:interactive,options:options}))
+            eval(resolveColor + initTerminal)
+            var expected = interactive || toBoolean(test.color) || test.options.pause === true ? 1 : 0
+            ow.test.assert(calls,expected,"Console initialization: " + stringify({interactive:interactive,test:test}))
             ow.test.assert(resets,expected,"Only initialized consoles receive terminal settings")
-            ow.test.assert(params.color,options.color,"Terminal detection preserves explicit color preference")
+            ow.test.assert(params.color,test.color,"Color preference: " + stringify(test))
+            ow.test.assert(bkprms.color,test.color,"Color preference on subsequent loop passes")
          })
       })
    }

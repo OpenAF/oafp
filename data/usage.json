@@ -118,7 +118,7 @@
     },
     {
       "Option": "color",
-      "Description": "If 'true' will force colored output if available"
+      "Description": "`true` forces colored output where supported. `false` disables color where supported. Set `OAFP_COLOR=true` or `OAFP_COLOR=false` for a default. An explicit `color=` value takes precedence."
     },
     {
       "Option": "url",

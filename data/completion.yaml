@@ -771,7 +771,7 @@ complete:
 - name: pause=
   desc: If 'true' (or -p) will try to pause contents in alternative to _less -r_. PgUp/Left and PgDown/Right move by a page; Up/Down move by a line. Shift+Left/Home goes to the top; Shift+Right/End goes to the bottom. Shift+PgUp/PgDown are also supported as top/bottom aliases. At the bottom, navigation remains available; forward paging or an ordinary key exits. Use q to quit. These controls require an updated OpenAF runtime.
 - name: color=
-  desc: If 'true' will force colored output if available
+  desc: true forces colored output where supported. false disables color where supported. Set OAFP_COLOR=true or OAFP_COLOR=false for a default. An explicit color= value takes precedence.
 - name: url=
   desc: Retrieves data from the provided URL
 - name: urlmethod=
